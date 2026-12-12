@@ -45,6 +45,32 @@ public sealed class CreateThingHandler(Probe probe) : ICommandHandler<CreateThin
     }
 }
 
+// PUT reads the command from the body, DELETE binds it from the route (2.2.0 tests).
+public sealed record RenameThing(int Id, string Name) : ICommand;
+
+public sealed class RenameThingHandler(Probe probe) : ICommandHandler<RenameThing>
+{
+    public ValueTask<Result> Handle(RenameThing command, CancellationToken cancellationToken)
+    {
+        probe.Calls.Enqueue($"rename:{command.Id}:{command.Name}");
+        return ValueTask.FromResult(Result.Ok());
+    }
+}
+
+public sealed record DeleteThing(int Id) : ICommand;
+
+public sealed class DeleteThingHandler(Probe probe) : ICommandHandler<DeleteThing>
+{
+    public ValueTask<Result> Handle(DeleteThing command, CancellationToken cancellationToken)
+    {
+        if (command.Id == 0)
+            return ValueTask.FromResult<Result>(Error.NotFound("Thing.NotFound", "Thing 0 does not exist."));
+
+        probe.Calls.Enqueue($"delete:{command.Id}");
+        return ValueTask.FromResult(Result.Ok());
+    }
+}
+
 public sealed record CreateOrder(string Name) : ICommand<Guid>;
 
 public sealed class CreateOrderHandler(Probe probe) : ICommandHandler<CreateOrder, Guid>
@@ -210,6 +236,16 @@ public sealed record TelemetryNotice : INotification;
 public sealed class TelemetryNoticeHandler : INotificationHandler<TelemetryNotice>
 {
     public ValueTask Handle(TelemetryNotice notification, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+}
+
+// Generic request types (2.2.0): telemetry must show the type arguments, not "TelemetryEnvelope`1".
+public sealed record TelemetryPayload(int Id);
+
+public sealed record TelemetryEnvelope<T>(T Payload) : INotification;
+
+public sealed class TelemetryEnvelopeHandler : INotificationHandler<TelemetryEnvelope<TelemetryPayload>>
+{
+    public ValueTask Handle(TelemetryEnvelope<TelemetryPayload> notification, CancellationToken cancellationToken) => ValueTask.CompletedTask;
 }
 
 // ---------- Exception handlers (2.1) ----------

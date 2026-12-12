@@ -1,6 +1,8 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace PulseFlow.Application.Mediator;
 
@@ -21,6 +23,9 @@ internal static class MediatorTelemetry
 
     private static readonly ActivitySource Source = new(PulseFlowDiagnostics.ActivitySourceName, Version);
     private static readonly Meter Meter = new(PulseFlowDiagnostics.MeterName, Version);
+
+    // Readable names per request type, computed once: "CreateOrder", "IntegrationEventReceived<MediaReady>".
+    private static readonly ConcurrentDictionary<Type, TypeNames> Names = new();
 
     private static readonly Histogram<double> Duration = Meter.CreateHistogram<double>(
         PulseFlowDiagnostics.RequestDurationMetric,
@@ -107,11 +112,12 @@ internal static class MediatorTelemetry
         if (!Source.HasListeners())
             return null;
 
-        var activity = Source.StartActivity($"{kind} {requestType.Name}", ActivityKind.Internal);
+        var names = NamesOf(requestType);
+        var activity = Source.StartActivity($"{kind} {names.Short}", ActivityKind.Internal);
         if (activity is { IsAllDataRequested: true })
         {
             activity.SetTag(KindTag, kind);
-            activity.SetTag(TypeTag, requestType.FullName ?? requestType.Name);
+            activity.SetTag(TypeTag, names.Full);
         }
 
         return activity;
@@ -137,12 +143,66 @@ internal static class MediatorTelemetry
         var tags = new TagList
         {
             { KindTag, kind },
-            { TypeTag, requestType.Name },
+            { TypeTag, NamesOf(requestType).Short },
             { OutcomeTag, outcome }
         };
         if (errorType is not null)
             tags.Add(ErrorTypeTag, errorType);
 
         Duration.Record(Stopwatch.GetElapsedTime(start).TotalSeconds, tags);
+    }
+
+    private static TypeNames NamesOf(Type type)
+        => Names.GetOrAdd(type, static t => new TypeNames(FormatTypeName(t, full: false), FormatTypeName(t, full: true)));
+
+    /// <summary>
+    /// C#-like name of a type: <c>IntegrationEventReceived&lt;MediaReady&gt;</c> instead of <c>IntegrationEventReceived`1</c>
+    /// (short), or with namespaces and without assembly names (full). Non-generic types keep <c>Type.Name</c> /
+    /// <c>Type.FullName</c>.
+    /// </summary>
+    internal static string FormatTypeName(Type type, bool full)
+    {
+        if (type.IsArray)
+            return FormatTypeName(type.GetElementType()!, full) + "[" + new string(',', type.GetArrayRank() - 1) + "]";
+
+        if (!type.IsGenericType)
+            return full ? type.FullName ?? type.Name : type.Name;
+
+        var definition = type.GetGenericTypeDefinition();
+        var name = StripArity(full ? definition.FullName ?? definition.Name : definition.Name);
+        var arguments = type.GetGenericArguments();
+        var formatted = new string[arguments.Length];
+        for (var i = 0; i < arguments.Length; i++)
+            formatted[i] = FormatTypeName(arguments[i], full);
+
+        return $"{name}<{string.Join(", ", formatted)}>";
+    }
+
+    // "Outer`1+Inner`2" -> "Outer+Inner"
+    private static string StripArity(string name)
+    {
+        if (name.IndexOf('`') < 0)
+            return name;
+
+        var builder = new StringBuilder(name.Length);
+        for (var i = 0; i < name.Length; i++)
+        {
+            if (name[i] == '`')
+            {
+                while (i + 1 < name.Length && char.IsDigit(name[i + 1]))
+                    i++;
+                continue;
+            }
+
+            builder.Append(name[i]);
+        }
+
+        return builder.ToString();
+    }
+
+    private sealed class TypeNames(string @short, string full)
+    {
+        public string Short { get; } = @short;
+        public string Full { get; } = full;
     }
 }

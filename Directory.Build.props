@@ -2,7 +2,7 @@
 
     <!-- Shared by every project in the repository (PulseFlow, PulseFlow.FluentValidation, tests). -->
     <PropertyGroup>
-        <Version>2.1.0-preview.1</Version>
+        <Version>2.2.0</Version>
         <Authors>Andrés Mariño</Authors>
         <Company>Andrés Mariño</Company>
         <Copyright>Copyright © Andrés Mariño</Copyright>
@@ -22,7 +22,7 @@
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <Deterministic>true</Deterministic>
 
-        <!-- Checks at pack time that the public API is consistent across net8.0 / net9.0 / net10.0. -->
+        <!-- Checks at pack time that the public API is consistent across net8.0 / net9.0 / net10.0 / net11.0. -->
         <EnablePackageValidation>true</EnablePackageValidation>
     </PropertyGroup>
 

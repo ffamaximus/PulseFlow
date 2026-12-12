@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 
 namespace PulseFlow.Application.Mediator;
 
@@ -30,11 +29,8 @@ public sealed class MediatorOptions
     /// </summary>
     public ServiceLifetime MediatorLifetime { get; set; } = ServiceLifetime.Scoped;
 
-    // Per container dispatch plans, one per request type: the wrapper that invokes the handler plus what it has learned
-    // about the pipeline of that request in this container (e.g. "no behaviors"). One dictionary lookup per call.
-    // (Notifications keep a static cache in Mediator: their wrappers have no per-container state.)
-    internal ConcurrentDictionary<Type, object> CommandPlans { get; } = new();
-    internal ConcurrentDictionary<Type, object> CommandWithResponsePlans { get; } = new();
-    internal ConcurrentDictionary<Type, object> QueryPlans { get; } = new();
-    internal ConcurrentDictionary<Type, object> StreamPlans { get; } = new();
+    // Only used by a Mediator created by hand in a container where AddMediator was not called. Containers configured
+    // with AddMediator use their own MediatorPlans singleton, so two containers built from the same IServiceCollection
+    // (and therefore sharing this options instance) never share dispatch plans.
+    internal MediatorPlans FallbackPlans { get; } = new();
 }

@@ -29,6 +29,8 @@ public class AspNetCoreTests
         app.MapCommand<CreateOrder, Guid>("/orders", id => $"/orders/{id}");
         app.MapCommand<CreateOrder, Guid>("/orders-ok");
         app.MapQuery<GetThing, string>("/things/{id}");
+        app.MapCommand<RenameThing>("/things", HttpMethods.Put);
+        app.MapCommand<DeleteThing>("/things/{id}", HttpMethods.Delete);
         app.MapGet("/manual/{id}", (int id) => (id == 0
             ? Result<string>.Fail(Error.Forbidden("Thing.Forbidden", "No access."))
             : Result<string>.Ok("ok")).ToHttpResult());
@@ -132,6 +134,33 @@ public class AspNetCoreTests
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("Thing.NotFound", (await ReadJson(response)).GetProperty("errorCode").GetString());
+    }
+
+    [Fact]
+    public async Task Put_command_is_read_from_the_body()
+    {
+        var (app, client) = await StartAsync();
+        await using var host = app;
+
+        var response = await client.PutAsJsonAsync("/things", new { id = 3, name = "renamed" });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Contains("rename:3:renamed", app.Services.GetRequiredService<Probe>().Calls);
+    }
+
+    [Fact]
+    public async Task Delete_command_is_bound_from_the_route()
+    {
+        var (app, client) = await StartAsync();
+        await using var host = app;
+
+        var deleted = await client.DeleteAsync("/things/7");
+        var missing = await client.DeleteAsync("/things/0");
+
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Contains("delete:7", app.Services.GetRequiredService<Probe>().Calls);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("Thing.NotFound", (await ReadJson(missing)).GetProperty("errorCode").GetString());
     }
 
     [Fact]

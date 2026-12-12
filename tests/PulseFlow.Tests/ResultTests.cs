@@ -65,6 +65,23 @@ public class ResultTests
     }
 
     [Fact]
+    public void Errors_compare_by_value_including_validation_errors()
+    {
+        static Error Build(string message) => Error.Validation(
+        [
+            new ValidationError("Name", "Required"),
+            new ValidationError("Age", message)
+        ]);
+
+        Assert.Equal(Build("Must be positive"), Build("Must be positive"));
+        Assert.Equal(Build("Must be positive").GetHashCode(), Build("Must be positive").GetHashCode());
+        Assert.NotEqual(Build("Must be positive"), Build("Too large"));
+        Assert.Equal(Error.NotFound("c", "m"), Error.NotFound("c", "m"));
+        Assert.NotEqual(Error.NotFound("c", "m"), Error.Conflict("c", "m"));
+        Assert.Empty((Error.NotFound("c", "m") with { ValidationErrors = null! }).ValidationErrors);
+    }
+
+    [Fact]
     public void Failed_result_value_throws()
     {
         var result = Result<int>.Fail("boom");

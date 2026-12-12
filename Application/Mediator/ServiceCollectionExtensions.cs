@@ -67,6 +67,9 @@ public static class ServiceCollectionExtensions
         services.TryAdd(new ServiceDescriptor(typeof(ISender), sp => sp.GetRequiredService<IMediator>(), options.MediatorLifetime));
         services.TryAdd(new ServiceDescriptor(typeof(IPublisher), sp => sp.GetRequiredService<IMediator>(), options.MediatorLifetime));
 
+        // Registered by type (not as an instance): each container built from this collection gets its own plans.
+        services.TryAddSingleton<MediatorPlans>();
+
         services.TryAddScoped<DomainEventDispatcher>();
         services.TryAddScoped<IDomainEventDispatcher>(sp => sp.GetRequiredService<DomainEventDispatcher>());
 

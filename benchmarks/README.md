@@ -14,8 +14,11 @@ dotnet run -c Release -f net10.0 --project benchmarks/PulseFlow.Benchmarks -- --
 # one group
 dotnet run -c Release -f net10.0 --project benchmarks/PulseFlow.Benchmarks -- --filter "*Send*"
 
-# compare .NET 8 and .NET 10
-dotnet run -c Release -f net10.0 --project benchmarks/PulseFlow.Benchmarks -- --filter "*" --runtimes net8.0 net10.0
+# on .NET 11
+dotnet run -c Release -f net11.0 --project benchmarks/PulseFlow.Benchmarks -- --filter "*"
+
+# compare .NET 8, .NET 10 and .NET 11 (dispatch)
+dotnet run -c Release -f net10.0 --project benchmarks/PulseFlow.Benchmarks -- --filter "*DispatchBenchmarks*" --runtimes net8.0 net10.0 net11.0
 
 # smoke test (one iteration each, seconds) - what CI runs
 dotnet run -c Release -f net10.0 --project benchmarks/PulseFlow.Benchmarks -- --filter "*DispatchBenchmarks*" --job Dry
@@ -58,6 +61,7 @@ Runs worth keeping are stored in [`results/`](results/) so each version can be c
 - [2.0.0 baseline](results/2.0.0-baseline.md) (before the 2.1 dispatch optimizations; its startup numbers are warm only).
 - [2.1.0-preview.1](results/2.1.0-preview.1.md) (dispatch optimizations, first real cold-start measurement).
 - [2.1.0-preview.2](results/2.1.0-preview.2.md) (per-container dispatch plans: send -26%, behaviors -33% to -49%).
+- [2.2.0 on .NET 11](results/2.2.0-net11.md) (.NET 10 and .NET 11 side by side, BenchmarkDotNet 0.16 preview).
 
 ## Fairness notes
 

@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![CI](https://github.com/ffamaximus/PulseFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/ffamaximus/PulseFlow/actions/workflows/ci.yml)
 
-CQRS, mediator, typed results and DDD primitives for .NET 8, 9 and 10 — in one small, MIT-licensed package.
+CQRS, mediator, typed results and DDD primitives for .NET 8, 9, 10 and 11 — in one small, MIT-licensed package.
 
 ## Overview
 
@@ -24,7 +24,7 @@ through the pipeline, every handler returns an explicit `Result` with a typed `E
     `Validation` error instead of exceptions.
 -   **Notifications:** sequential (default), parallel or stop-on-exception publishing.
 -   **DDD primitives:** `Entity<TId>`, `AggregateRoot<TId>`, `ValueObject`, `DomainEvent` and `IDomainEventDispatcher`.
--   **Modern .NET:** targets .NET 8, 9 and 10.
+-   **Modern .NET:** targets .NET 8, 9, 10 and 11.
 -   **Lean dependencies:** only `Microsoft.Extensions.DependencyInjection.Abstractions` and
     `Microsoft.Extensions.Logging.Abstractions`, at the lowest version of each target framework. Source Link and symbol packages included.
 
@@ -280,6 +280,9 @@ builder.Services.AddOpenTelemetry()
 | Span | `command CreateOrder`, `query GetOrder`, `notification OrderPlaced`, `stream ExportOrders` | `pulseflow.request.kind`, `pulseflow.request.type`, `pulseflow.outcome`, `error.type`, `pulseflow.error.code`, `pulseflow.stream.items` |
 | Histogram (s) | `pulseflow.request.duration` | `pulseflow.request.kind`, `pulseflow.request.type`, `pulseflow.outcome`, `error.type` |
 
+Generic request types are named with their type arguments (`notification IntegrationEventReceived<MediaReady>`);
+`pulseflow.request.type` holds the namespace-qualified name on spans and the short name on the histogram.
+
 `pulseflow.outcome` is `success`, `failure` (a failed `Result`; `error.type` holds its `ErrorType`), `exception`
 (the span is marked as error) or `incomplete` (a stream that was not fully consumed). Spans nest under the current
 activity (for example the incoming HTTP request), and handler work shows up as their children. When nothing listens,
@@ -346,6 +349,7 @@ workloads, each library with its default configuration. Latest run (2.1.0-previe
 - The numbers are the mediator's own overhead (handlers do no work). In a request that queries a database (1–5 ms)
   the difference between any of the three is well below 0.01%.
 
+.NET 10 and .NET 11 side by side: [2.2.0 on .NET 11](benchmarks/results/2.2.0-net11.md).
 Full tables, methodology and how to run them: [benchmarks/README.md](benchmarks/README.md).
 
 ## PulseFlow or Mediator?

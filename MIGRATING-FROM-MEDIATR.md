@@ -502,7 +502,7 @@ sender.Send(Arg.Any<GetOrder>(), Arg.Any<CancellationToken>())
 | Exception handlers | Generic on `TException` | Filter inside `Handle` | `if (exception is X)` |
 | Default lifetimes | Transient | Scoped mediator, transient handlers | Usually nothing |
 | License | Commercial (key required in production) | MIT | Remove the license key |
-| .NET Framework / netstandard2.0 | Supported | .NET 8, 9 and 10 only | Stay on MediatR for legacy targets |
+| .NET Framework / netstandard2.0 | Supported | .NET 8, 9, 10 and 11 only | Stay on MediatR for legacy targets |
 
 ---
 

@@ -6,7 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [Unreleased] - 2.1.0
+## [2.2.0] - 2026-12-12
+
+No API changes.
+
+### Added
+- **.NET 11**: the three packages also target `net11.0`; `net8.0`, `net9.0` and `net10.0` are unchanged. On `net11.0` the core package has no NuGet dependencies: the `Microsoft.Extensions.*` abstractions are part of the shared framework.
+- Benchmarks run on `net11.0` (BenchmarkDotNet 0.16 preview, the first line that recognizes .NET 11). Results: `benchmarks/results/2.2.0-net11.md`.
+
+### Fixed
+- Telemetry: generic request types are named with their type arguments. Spans are called `notification IntegrationEventReceived<MediaReady>` instead of ``notification IntegrationEventReceived`1``; `pulseflow.request.type` is `Namespace.IntegrationEventReceived<Namespace.MediaReady>` on spans (it was the assembly-qualified `FullName`) and `IntegrationEventReceived<MediaReady>` on the histogram. Non-generic types keep the same names.
+- `Error` equality compares `ValidationErrors` by value and in order (the compiler-generated record equality compared the list by reference, so two identical validation errors were not equal). `GetHashCode` is consistent with it. Setting `ValidationErrors` to `null` (e.g. with `with`) now yields an empty list.
+- Dispatch plans (the cached "no behaviors / no processors" facts) are now kept in a `MediatorPlans` singleton registered by type, so each `ServiceProvider` has its own. Before, they lived in the `MediatorOptions` instance shared by every provider built from the same `IServiceCollection`: if a behavior was added to the collection between two builds, the second provider could skip it.
+
+### Packaging
+- `PackageReleaseNotes` describe this version and link to the changelog (NuGet showed the 2.0.0 notes for 2.1.0).
+- `Directory.Build.props` version set to `2.2.0`; `release.yml` comment lists the three packages.
+- Removed `VALIDATION_REPORT.md` (written for 1.2.0; it described code that no longer exists).
+- Tests for `MapCommand` with PUT (body) and DELETE (route).
+
+## [2.1.0] - 2026-09-26
 
 ### Added
 - `ISender` (commands, queries, streams) and `IPublisher` (notifications). `IMediator` implements both and `AddMediator` registers them with the mediator lifetime. Binary compatible with 2.0.
@@ -78,6 +97,11 @@ Upgrading from 1.x? See [MIGRATION.md](MIGRATION.md).
 - `DomainEventDispatcher` failed with `internal` handlers or explicit interface implementations.
 - Command, query and stream wrappers shared one cache keyed only by request type.
 - `Send(IStreamQuery)` was declared `async` without awaiting (CS1998).
+
+## [1.2.0] - 2026-05-29
+
+### Changed
+- `AddFluentValidationIntegration` registers `FluentValidationBehavior<,>` by its short type name (internal cleanup, no functional change).
 
 ## [1.1.0] - 2026-05-28
 

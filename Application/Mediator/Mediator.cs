@@ -10,9 +10,10 @@ public class Mediator : IMediator
 {
     private readonly IServiceProvider _provider;
     private readonly MediatorOptions _options;
+    private readonly MediatorPlans _plans;
 
     // Closed wrapper types, shared by every container: MakeGenericType is the expensive part, done once per process.
-    // The wrapper instances themselves live per container in MediatorOptions (they cache per-container pipeline facts).
+    // The wrapper instances themselves live per container in MediatorPlans (they cache per-container pipeline facts).
     private static readonly ConcurrentDictionary<Type, Type> CommandWrapperTypes = new();
     private static readonly ConcurrentDictionary<(Type Request, Type Response), Type> CommandWithResponseWrapperTypes = new();
     private static readonly ConcurrentDictionary<(Type Request, Type Response), Type> QueryWrapperTypes = new();
@@ -26,13 +27,16 @@ public class Mediator : IMediator
     {
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
         _options = options ?? new MediatorOptions();
+
+        // One MediatorPlans singleton per container (registered by AddMediator). Resolved once per mediator instance.
+        _plans = provider.GetService<MediatorPlans>() ?? _options.FallbackPlans;
     }
 
     public ValueTask<Result> Send(ICommand command, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var wrapper = (CommandWrapperBase)_options.CommandPlans.GetOrAdd(command.GetType(), static t =>
+        var wrapper = (CommandWrapperBase)_plans.CommandPlans.GetOrAdd(command.GetType(), static t =>
             Activator.CreateInstance(CommandWrapperTypes.GetOrAdd(t, static x => typeof(CommandWrapper<>).MakeGenericType(x)))!);
 
         return MediatorTelemetry.IsEnabled
@@ -45,7 +49,7 @@ public class Mediator : IMediator
         ArgumentNullException.ThrowIfNull(command);
 
         var wrapper = GetWrapper<ResponseWrapperBase<TResponse>, TResponse>(
-            _options.CommandWithResponsePlans, CommandWithResponseWrapperTypes, typeof(CommandWrapper<,>), command.GetType());
+            _plans.CommandWithResponsePlans, CommandWithResponseWrapperTypes, typeof(CommandWrapper<,>), command.GetType());
 
         return MediatorTelemetry.IsEnabled
             ? SendInstrumented(wrapper, command, MediatorTelemetry.Command, cancellationToken)
@@ -57,7 +61,7 @@ public class Mediator : IMediator
         ArgumentNullException.ThrowIfNull(query);
 
         var wrapper = GetWrapper<ResponseWrapperBase<TResponse>, TResponse>(
-            _options.QueryPlans, QueryWrapperTypes, typeof(QueryWrapper<,>), query.GetType());
+            _plans.QueryPlans, QueryWrapperTypes, typeof(QueryWrapper<,>), query.GetType());
 
         return MediatorTelemetry.IsEnabled
             ? SendInstrumented(wrapper, query, MediatorTelemetry.Query, cancellationToken)
@@ -69,7 +73,7 @@ public class Mediator : IMediator
         ArgumentNullException.ThrowIfNull(query);
 
         var wrapper = GetWrapper<StreamWrapperBase<TResponse>, TResponse>(
-            _options.StreamPlans, StreamWrapperTypes, typeof(StreamQueryWrapper<,>), query.GetType());
+            _plans.StreamPlans, StreamWrapperTypes, typeof(StreamQueryWrapper<,>), query.GetType());
 
         return MediatorTelemetry.IsEnabled
             ? CreateStreamInstrumented(wrapper, query, cancellationToken)

@@ -137,6 +137,34 @@ public class ProcessorAndStreamTests
     }
 
     [Fact]
+    public async Task Empty_pipeline_cache_is_per_container_even_with_the_same_service_collection()
+    {
+        // Two providers built from ONE collection share the MediatorOptions instance. Container A learns "no behaviors";
+        // a behavior is then added to the collection and container B is built: B must run it.
+        var probe = new Probe();
+        var services = new ServiceCollection();
+        services.AddSingleton(probe);
+        services.AddMediator(typeof(ProcessorAndStreamTests).Assembly);
+
+        using var first = services.BuildServiceProvider();
+        using (var scope = first.CreateScope())
+        {
+            var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+            await mediator.Send(new CreateThing("a"));
+            await mediator.Send(new CreateThing("a"));
+        }
+
+        Assert.DoesNotContain("general:CreateThing", probe.Calls);
+
+        services.AddPipelineBehavior(typeof(GeneralBehavior<,>));
+        using var second = services.BuildServiceProvider();
+        using (var scope = second.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new CreateThing("b"));
+
+        Assert.Contains("general:CreateThing", probe.Calls);
+    }
+
+    [Fact]
     public async Task Repeated_sends_keep_running_behaviors()
     {
         var probe = new Probe();

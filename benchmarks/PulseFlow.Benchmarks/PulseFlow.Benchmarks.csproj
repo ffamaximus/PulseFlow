@@ -6,7 +6,7 @@
     -->
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+        <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
         <IsPackable>false</IsPackable>
         <EnablePackageValidation>false</EnablePackageValidation>
         <ServerGarbageCollection>false</ServerGarbageCollection>
@@ -15,7 +15,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+        <!-- 0.16 preview: first line that recognizes .NET 11 (0.15.8 fails on net11.0). Never a dependency of a package. -->
+        <PackageReference Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+        <!-- Transitive of BenchmarkDotNet: patched version (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89). -->
+        <PackageReference Include="System.Text.Json" Version="10.0.16" Condition="'$(TargetFramework)' == 'net8.0'" />
         <PackageReference Include="MediatR" Version="14.2.0" />
         <PackageReference Include="Mediator.Abstractions" Version="3.0.2" />
         <PackageReference Include="Mediator.SourceGenerator" Version="3.0.2">

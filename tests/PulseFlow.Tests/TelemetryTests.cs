@@ -134,6 +134,18 @@ public class TelemetryTests
     }
 
     [Fact]
+    public async Task Generic_request_types_are_named_with_their_type_arguments()
+    {
+        using var capture = new Capture();
+
+        await Build().Publish(new TelemetryEnvelope<TelemetryPayload>(new TelemetryPayload(1)));
+
+        var activity = capture.Single("notification TelemetryEnvelope<TelemetryPayload>");
+        Assert.Equal("PulseFlow.Tests.TelemetryEnvelope<PulseFlow.Tests.TelemetryPayload>", activity.GetTagItem("pulseflow.request.type"));
+        Assert.True(capture.HasMeasurement("TelemetryEnvelope<TelemetryPayload>", "success"));
+    }
+
+    [Fact]
     public async Task Handler_activities_are_children_of_the_request_span()
     {
         using var capture = new Capture();

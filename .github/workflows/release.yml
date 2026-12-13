@@ -8,7 +8,8 @@ name: Release
 #
 # Same publishing model as PulseAuth and PulseBus: nuget.org Trusted Publishing (GitHub OIDC -> short-lived API key),
 # no long-lived NuGet API key in the repository. One-time setup:
-#   - nuget.org > Trusted Publishing policy: owner ffamaximus, repository PulseFlow, workflow file release.yml.
+#   - nuget.org > Trusted Publishing policy: owner ffamaximus, repository PulseFlow, workflow file release.yml,
+#     environment nuget.
 #   - GitHub secret or repository variable NUGET_USER: the nuget.org profile name (not the e-mail).
 on:
   push:
@@ -28,6 +29,9 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    # Must match the environment of the nuget.org Trusted Publishing policy (same as PulseAuth).
+    # Optional: add required reviewers to it (Settings > Environments > nuget) to approve every release manually.
+    environment: nuget
     permissions:
       contents: write   # create the GitHub release
       id-token: write   # nuget.org Trusted Publishing (OIDC)

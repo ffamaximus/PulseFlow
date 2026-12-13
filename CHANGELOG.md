@@ -22,6 +22,7 @@ No API changes.
 ### Packaging
 - `PackageReleaseNotes` describe this version and link to the changelog (NuGet showed the 2.0.0 notes for 2.1.0).
 - `Directory.Build.props` version set to `2.2.0`; `release.yml` comment lists the three packages.
+- `release.yml` publishes with nuget.org Trusted Publishing (GitHub OIDC, no long-lived API key), like PulseAuth and PulseBus; it checks that the tag is on `main` and that the CHANGELOG has the version, and creates the GitHub release with these notes.
 - Removed `VALIDATION_REPORT.md` (written for 1.2.0; it described code that no longer exists).
 - Tests for `MapCommand` with PUT (body) and DELETE (route).
 

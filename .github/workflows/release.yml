@@ -1,20 +1,65 @@
 name: Release
 
-# Push a tag like v2.0.0 or v2.0.0-rc.1 to test, pack and publish PulseFlow, PulseFlow.FluentValidation and
+# Push a tag like v2.2.0 or v2.3.0-preview.1 to test, pack and publish PulseFlow, PulseFlow.FluentValidation and
 # PulseFlow.AspNetCore to NuGet. The package version comes from the tag (Directory.Build.props is only the local default).
+#
+#   git tag v2.2.0
+#   git push origin v2.2.0
+#
+# Same publishing model as PulseAuth and PulseBus: nuget.org Trusted Publishing (GitHub OIDC -> short-lived API key),
+# no long-lived NuGet API key in the repository. One-time setup:
+#   - nuget.org > Trusted Publishing policy: owner ffamaximus, repository PulseFlow, workflow file release.yml.
+#   - GitHub secret NUGET_USER: the nuget.org profile name (not the e-mail).
 on:
   push:
-    tags: [ 'v*' ]
+    tags: [ 'v*.*.*' ]
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the GitHub release
+      id-token: write   # nuget.org Trusted Publishing (OIDC)
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version from tag
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' is not a valid version. Use vX.Y.Z or vX.Y.Z-preview.N"
+            exit 1
+          fi
+          echo "PACKAGE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Tag must point to a commit on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main. Merge first, then tag the merged commit."
+            exit 1
+          fi
+
+      - name: CHANGELOG must have a section for this version
+        run: |
+          grep -q "^## \[${PACKAGE_VERSION}\]" CHANGELOG.md \
+            || { echo "::error::CHANGELOG.md has no '## [${PACKAGE_VERSION}]' section"; exit 1; }
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -23,9 +68,6 @@ jobs:
             9.0.x
             10.0.x
             11.0.x
-
-      - name: Version from tag
-        run: echo "PACKAGE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
       - name: Build
         run: dotnet build PulseFlow.sln -c Release -p:Version=${PACKAGE_VERSION}
@@ -36,6 +78,44 @@ jobs:
       - name: Pack
         run: dotnet pack PulseFlow.sln -c Release --no-build -o artifacts -p:Version=${PACKAGE_VERSION}
 
+      - name: Check the three packages were produced
+        run: |
+          ls -l artifacts
+          for p in PulseFlow PulseFlow.FluentValidation PulseFlow.AspNetCore; do
+            test -f "artifacts/$p.${PACKAGE_VERSION}.nupkg" \
+              || { echo "::error::Missing $p.${PACKAGE_VERSION}.nupkg"; exit 1; }
+          done
+
+      - name: NuGet login (OIDC -> temporary API key)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       # Pushes every .nupkg; the matching .snupkg symbol packages are pushed automatically.
       - name: Publish to NuGet
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: >
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+      # Creates the GitHub release with the CHANGELOG notes, or updates it if it was already created by hand.
+      - name: GitHub release with the CHANGELOG notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="$PACKAGE_VERSION" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          PRERELEASE=""
+          case "$PACKAGE_VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "PulseFlow $PACKAGE_VERSION" --notes-file release-notes.md
+            gh release upload "$GITHUB_REF_NAME" artifacts/*.nupkg --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg \
+              --title "PulseFlow $PACKAGE_VERSION" --notes-file release-notes.md $PRERELEASE
+          fi
